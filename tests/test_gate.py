@@ -213,3 +213,42 @@ def test_cli_compare_paired_excludes_ratios(tmp_path):
     with pytest.raises(SystemExit) as e:
         main(["compare", "--candidate", "9/10"])
     assert e.value.code == 2
+
+
+GATE_MD = """### passgate gate: FAIL
+
+Bar: Wilson-lower >= 0.850 (lower bound of the two-sided 95% Wilson interval, ~97.5% one-sided); min 2 rounds.
+
+| Round | Passes/Trials | Rate | Wilson lower | Result |
+|---|---|---|---|---|
+| round 1 | 99/100 | 0.990 | 0.946 | PASS |
+| round 2 | 70/100 | 0.700 | 0.604 | FAIL |
+
+**Verdict: FAIL**
+
+"""
+
+
+def test_cli_gate_markdown_appends(tmp_path):
+    f = tmp_path / "rounds.json"
+    f.write_text(json.dumps([[99, 100], [70, 100]]), encoding="utf-8")
+    md = tmp_path / "summary.md"
+    md.write_text("existing\n", encoding="utf-8")
+    assert main(["gate", str(f), "--threshold", "0.85", "--min-rounds", "2", "--markdown", str(md)]) == 1
+    assert md.read_text(encoding="utf-8") == "existing\n" + GATE_MD
+    main(["gate", str(f), "--threshold", "0.85", "--min-rounds", "2", "--markdown", str(md)])
+    assert md.read_text(encoding="utf-8") == "existing\n" + GATE_MD + GATE_MD
+
+
+def test_cli_compare_markdown(tmp_path):
+    md = tmp_path / "summary.md"
+    assert main(["compare", "--paired", _pairs(tmp_path, _cases(15, 3)), "--markdown", str(md)]) == 0
+    assert md.read_text(encoding="utf-8") == (
+        "### passgate compare: candidate-better\n\n"
+        "| Field | Value |\n|---|---|\n"
+        "| test | mcnemar-exact |\n| b | 15 |\n| c | 3 |\n| discordant | 18 |\n"
+        "| p_one_sided | 0.003769 |\n| alpha | 0.05 |\n| verdict | candidate-better |\n\n"
+    )
+    md2 = tmp_path / "pooled.md"
+    main(["compare", "--candidate", "93/100", "--baseline", "85/100", "--markdown", str(md2)])
+    assert md2.read_text(encoding="utf-8").startswith("### passgate compare: candidate-better\n")

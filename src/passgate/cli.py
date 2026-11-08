@@ -10,7 +10,7 @@ import sys
 from typing import List
 
 from . import __version__
-from .gate import PairedComparison, Round, compare, evaluate_rounds
+from .gate import GateResult, PairedComparison, Round, compare, evaluate_rounds
 from .stats import min_trials
 
 
@@ -104,6 +104,37 @@ def load_pairs(path: str, alpha: float = 0.05) -> PairedComparison:
     return PairedComparison(b=b, c=c, alpha=alpha)
 
 
+def _append_markdown(path: str, text: str) -> None:
+    """Append, never overwrite: GitHub's $GITHUB_STEP_SUMMARY is shared by steps."""
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def gate_markdown(result: GateResult) -> str:
+    verdict = "PASS" if result.passed else "FAIL"
+    lines = [
+        f"### passgate gate: {verdict}",
+        "",
+        f"Bar: Wilson-lower >= {result.threshold:.3f} (lower bound of the two-sided "
+        f"{result.confidence:.0%} Wilson interval, ~{(1 + result.confidence) / 2:.1%} one-sided); "
+        f"min {result.min_rounds} rounds.",
+        "",
+        "| Round | Passes/Trials | Rate | Wilson lower | Result |",
+        "|---|---|---|---|---|",
+    ]
+    for i, r in enumerate(result.rounds):
+        lines.append(
+            f"| {(r.round.label or 'round ' + str(i + 1)).replace('|', '/')} | {r.round.passes}/{r.round.trials} "
+            f"| {r.round.rate:.3f} | {r.wilson_lower:.3f} | {'PASS' if r.meets else 'FAIL'} |"
+        )
+    return "\n".join(lines + ["", f"**Verdict: {verdict}**", "", ""])
+
+
+def compare_markdown(data: dict) -> str:
+    rows = "".join(f"| {k} | {v} |\n" for k, v in data.items())
+    return f"### passgate compare: {data['verdict']}\n\n| Field | Value |\n|---|---|\n{rows}\n"
+
+
 def _plan(args: argparse.Namespace) -> int:
     try:
         n = min_trials(args.threshold, args.confidence, args.expected_rate)
@@ -145,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--confidence", type=float, default=0.95, help="interval confidence (default 0.95)")
     g.add_argument("--min-rounds", type=int, default=1, help="fail if fewer rounds than this")
     g.add_argument("--json", action="store_true")
+    g.add_argument("--markdown", metavar="PATH", help="append a markdown summary (e.g. $GITHUB_STEP_SUMMARY)")
 
     c = sub.add_parser("compare", help="candidate vs baseline: is the candidate actually better?")
     c.add_argument("--candidate", action="append", help="PASSES/TRIALS (repeatable, one per round)")
@@ -153,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="same cases run by both: exact McNemar instead of the pooled test")
     c.add_argument("--alpha", type=float, default=0.05)
     c.add_argument("--json", action="store_true")
+    c.add_argument("--markdown", metavar="PATH", help="append a markdown summary (e.g. $GITHUB_STEP_SUMMARY)")
 
     pl = sub.add_parser("plan", help="how many trials per round can clear the bar?")
     pl.add_argument("--threshold", type=float, required=True, help="required Wilson lower bound")
@@ -176,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"passgate: invalid input: {e!r}", file=sys.stderr)
             return 2
         print(json.dumps(result.as_dict(), indent=2) if args.json else result)
+        if args.markdown:
+            _append_markdown(args.markdown, gate_markdown(result))
         return 0 if result.passed else 1
 
     if args.paired:
@@ -187,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"passgate: invalid input: {e}", file=sys.stderr)
             return 2
         print(json.dumps(paired.as_dict(), indent=2) if args.json else paired)
+        if args.markdown:
+            _append_markdown(args.markdown, compare_markdown(paired.as_dict()))
         return 0 if paired.verdict == "candidate-better" else 1
     if not (args.candidate and args.baseline):
         ap.error("compare needs --candidate and --baseline, or --paired")
@@ -198,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     cmp_ = compare(cand, base, alpha=args.alpha)
     print(json.dumps(cmp_.as_dict(), indent=2) if args.json else cmp_)
+    if args.markdown:
+        _append_markdown(args.markdown, compare_markdown(cmp_.as_dict()))
     return 0 if cmp_.verdict == "candidate-better" else 1
 
 

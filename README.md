@@ -78,6 +78,14 @@ passgate compare --paired cases.jsonl
 
 This runs an exact McNemar test: b = cases only the candidate passed, c = cases only the baseline passed, and the one-sided p-value is P(X >= b) for X ~ Binomial(b + c, 1/2), computed from exact integer binomial sums. Cases both passed or both failed carry no information about which is better and are ignored. The output shows b, c and the discordant count. With no discordant cases the verdict is `inconclusive`. Duplicate ids, or `candidate`/`baseline` values that are not `true`/`false`, exit `2`.
 
+## Markdown summary
+
+`gate` and `compare` take `--markdown PATH` to append a markdown table and the verdict to a file. It appends rather than overwrites, so it works with GitHub's `$GITHUB_STEP_SUMMARY`:
+
+```bash
+passgate gate rounds.json --threshold 0.9 --markdown "$GITHUB_STEP_SUMMARY"
+```
+
 ## Python API
 
 ```python
