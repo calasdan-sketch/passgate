@@ -29,9 +29,10 @@ passgate gate rounds.json --threshold 0.9 --min-rounds 3
 Output is a per-round scoreboard and a verdict; exit code `1` fails CI:
 
 ```
-passgate: 2/3 round(s) clear Wilson-lower >= 0.900 (95% confidence, min 3 rounds)
-         PASS round 1: 93/100 = 0.930 (lower 0.863)
-         FAIL round 2: 70/100 = 0.700 (lower 0.604)
+passgate: 1/3 round(s) clear Wilson-lower >= 0.900 (95% confidence, min 3 rounds)
+  FAIL baseline-eval-set: 93/100 = 0.930 (lower 0.863)
+  FAIL adversarial-set: 95/100 = 0.950 (lower 0.888)
+  PASS regression-set: 116/120 = 0.967 (lower 0.917)
 verdict: FAIL
 ```
 
@@ -44,7 +45,7 @@ passgate compare --candidate 93/100 --candidate 95/100 \
                  --baseline  85/100 --baseline  88/100
 ```
 
-Pooled two-proportion z-test with a one-sided p-value, plus Fisher's exact p (exact hypergeometric enumeration — right for small rounds where the normal approximation lies). Exit `0` only when the improvement is statistically significant at `--alpha` (default 0.05).
+Pooled two-proportion z-test with a one-sided p-value, plus Fisher's exact p (exact hypergeometric enumeration — right for small rounds where the normal approximation lies). Exit `0` only when the improvement is statistically significant at `--alpha` (default 0.05). The verdict uses the z-test; Fisher's p is reported alongside as a cross-check, not used for the verdict.
 
 ## Python API
 
@@ -77,4 +78,4 @@ print(cmp.verdict)  # candidate-better | baseline-better | inconclusive
 
 ## License
 
-MIT-style: use it, ship it, no warranty.
+MIT — see `LICENSE`.
