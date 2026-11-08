@@ -10,7 +10,7 @@ import sys
 from typing import List
 
 from . import __version__
-from .gate import Round, compare, evaluate_rounds
+from .gate import PairedComparison, Round, compare, evaluate_rounds
 from .stats import min_trials
 
 
@@ -77,6 +77,33 @@ def load_rounds(path: str) -> List[Round]:
     return rounds
 
 
+def load_pairs(path: str, alpha: float = 0.05) -> PairedComparison:
+    """JSONL of {"id", "candidate": bool, "baseline": bool} -> discordant counts."""
+    seen = set()
+    b = c = 0
+    try:
+        fh = open(path, encoding="utf-8")
+    except FileNotFoundError:
+        raise ValueError(f"cases file not found: {path}")
+    with fh:
+        for line_no, line in enumerate(fh, 1):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not isinstance(row, dict) or "id" not in row:
+                raise ValueError(f"line {line_no}: expected an object with an id")
+            cand, base = row.get("candidate"), row.get("baseline")
+            if not (isinstance(cand, bool) and isinstance(base, bool)):
+                raise ValueError(f"line {line_no}: candidate and baseline must be true/false")
+            key = json.dumps(row["id"])
+            if key in seen:
+                raise ValueError(f"line {line_no}: duplicate id {row['id']!r}")
+            seen.add(key)
+            b += cand and not base
+            c += base and not cand
+    return PairedComparison(b=b, c=c, alpha=alpha)
+
+
 def _plan(args: argparse.Namespace) -> int:
     try:
         n = min_trials(args.threshold, args.confidence, args.expected_rate)
@@ -120,8 +147,10 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--json", action="store_true")
 
     c = sub.add_parser("compare", help="candidate vs baseline: is the candidate actually better?")
-    c.add_argument("--candidate", required=True, action="append", help="PASSES/TRIALS (repeatable, one per round)")
-    c.add_argument("--baseline", required=True, action="append", help="PASSES/TRIALS (repeatable)")
+    c.add_argument("--candidate", action="append", help="PASSES/TRIALS (repeatable, one per round)")
+    c.add_argument("--baseline", action="append", help="PASSES/TRIALS (repeatable)")
+    c.add_argument("--paired", metavar="CASES.jsonl",
+                   help="same cases run by both: exact McNemar instead of the pooled test")
     c.add_argument("--alpha", type=float, default=0.05)
     c.add_argument("--json", action="store_true")
 
@@ -149,6 +178,18 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result.as_dict(), indent=2) if args.json else result)
         return 0 if result.passed else 1
 
+    if args.paired:
+        if args.candidate or args.baseline:
+            ap.error("--paired replaces --candidate/--baseline; give one or the other")
+        try:
+            paired = load_pairs(args.paired, args.alpha)
+        except ValueError as e:  # includes json.JSONDecodeError
+            print(f"passgate: invalid input: {e}", file=sys.stderr)
+            return 2
+        print(json.dumps(paired.as_dict(), indent=2) if args.json else paired)
+        return 0 if paired.verdict == "candidate-better" else 1
+    if not (args.candidate and args.baseline):
+        ap.error("compare needs --candidate and --baseline, or --paired")
     try:
         cand = [parse_ratio(x, i) for i, x in enumerate(args.candidate, 1)]
         base = [parse_ratio(x, i) for i, x in enumerate(args.baseline, 1)]

@@ -63,6 +63,21 @@ passgate compare --candidate 93/100 --candidate 95/100 \
 
 Pooled two-proportion z-test with a one-sided p-value, plus Fisher's exact p (exact hypergeometric enumeration — right for small rounds where the normal approximation lies). Exit `0` only when the improvement is statistically significant at `--alpha` (default 0.05). The verdict uses the z-test; Fisher's p is reported alongside as a cross-check, not used for the verdict.
 
+### Paired: the same cases run by both
+
+When candidate and baseline ran the **same** eval cases, the pooled test above throws away the pairing. Use `--paired` with one JSON line per case:
+
+```jsonl
+{"id": "case-001", "candidate": true,  "baseline": false}
+{"id": "case-002", "candidate": true,  "baseline": true}
+```
+
+```bash
+passgate compare --paired cases.jsonl
+```
+
+This runs an exact McNemar test: b = cases only the candidate passed, c = cases only the baseline passed, and the one-sided p-value is P(X >= b) for X ~ Binomial(b + c, 1/2), computed from exact integer binomial sums. Cases both passed or both failed carry no information about which is better and are ignored. The output shows b, c and the discordant count. With no discordant cases the verdict is `inconclusive`. Duplicate ids, or `candidate`/`baseline` values that are not `true`/`false`, exit `2`.
+
 ## Python API
 
 ```python

@@ -163,3 +163,53 @@ def test_cli_plan_json_and_unreachable(capsys):
     assert data["trials"] > 35 and data["assumptions"]
     assert main(["plan", "--threshold", "0.9", "--expected-rate", "0.85"]) == 2
     assert "expected rate" in capsys.readouterr().err
+
+
+def _pairs(tmp_path, rows):
+    f = tmp_path / "cases.jsonl"
+    f.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return str(f)
+
+
+def _cases(b, c, both=0, neither=0):
+    spec = [(True, False)] * b + [(False, True)] * c + [(True, True)] * both + [(False, False)] * neither
+    return [{"id": i, "candidate": x, "baseline": y} for i, (x, y) in enumerate(spec)]
+
+
+def test_cli_compare_paired_candidate_better(tmp_path, capsys):
+    code = main(["compare", "--paired", _pairs(tmp_path, _cases(15, 3, both=40)), "--json"])
+    out = json.loads(capsys.readouterr().out)
+    assert code == 0 and out["verdict"] == "candidate-better"
+    assert (out["b"], out["c"], out["discordant"]) == (15, 3, 18)
+    assert out["p_one_sided"] == pytest.approx(988 / 2**18, abs=1e-6)
+
+
+def test_cli_compare_paired_tie_and_empty_inconclusive(tmp_path, capsys):
+    assert main(["compare", "--paired", _pairs(tmp_path, _cases(5, 5))]) == 1
+    assert "inconclusive" in capsys.readouterr().out
+    assert main(["compare", "--paired", _pairs(tmp_path, _cases(0, 0, both=9, neither=1))]) == 1
+    assert "inconclusive" in capsys.readouterr().out
+
+
+def test_cli_compare_paired_baseline_better(tmp_path, capsys):
+    assert main(["compare", "--paired", _pairs(tmp_path, _cases(3, 15))]) == 1
+    assert "baseline-better" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("rows", [
+    [{"id": 1, "candidate": True, "baseline": False}, {"id": 1, "candidate": True, "baseline": True}],
+    [{"id": 1, "candidate": 1, "baseline": False}],
+    [{"id": 1, "candidate": True}],
+])
+def test_cli_compare_paired_bad_input_exits_2(tmp_path, capsys, rows):
+    assert main(["compare", "--paired", _pairs(tmp_path, rows)]) == 2
+    assert "passgate:" in capsys.readouterr().err
+
+
+def test_cli_compare_paired_excludes_ratios(tmp_path):
+    with pytest.raises(SystemExit) as e:
+        main(["compare", "--paired", _pairs(tmp_path, _cases(1, 0)), "--candidate", "9/10"])
+    assert e.value.code == 2
+    with pytest.raises(SystemExit) as e:
+        main(["compare", "--candidate", "9/10"])
+    assert e.value.code == 2

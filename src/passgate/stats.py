@@ -107,3 +107,16 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int) -> float:
     hi = min(row1, col1)
     observed = prob(a)
     return min(1.0, sum(prob(x) for x in range(lo, hi + 1) if prob(x) <= observed + 1e-12))
+
+
+def mcnemar_exact(b: int, c: int) -> float:
+    """One-sided exact McNemar p-value: P(X >= b), X ~ Binomial(b + c, 1/2).
+
+    ``b`` = cases only the candidate passed, ``c`` = cases only the baseline
+    passed. Exact integer binomial sums, no normal approximation. With no
+    discordant cases (b + c == 0) there is no evidence and p is 1.0.
+    """
+    if b < 0 or c < 0:
+        raise ValueError("counts must be non-negative")
+    n = b + c
+    return sum(math.comb(n, k) for k in range(b, n + 1)) / 2**n

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence
 
-from .stats import fisher_exact_2x2, two_proportion_z, wilson_lower
+from .stats import fisher_exact_2x2, mcnemar_exact, two_proportion_z, wilson_lower
 
 
 @dataclass(frozen=True)
@@ -171,3 +171,44 @@ def compare(
         fisher_p=fisher,
         alpha=alpha,
     )
+
+
+@dataclass
+class PairedComparison:
+    """Exact McNemar on the same eval cases run by candidate and baseline."""
+
+    b: int  # candidate passed, baseline failed
+    c: int  # baseline passed, candidate failed
+    alpha: float = 0.05
+
+    @property
+    def p_one_sided(self) -> float:
+        return mcnemar_exact(self.b, self.c)
+
+    @property
+    def verdict(self) -> str:
+        if self.b + self.c == 0:
+            return "inconclusive"
+        if self.p_one_sided < self.alpha:
+            return "candidate-better"
+        if mcnemar_exact(self.c, self.b) < self.alpha:
+            return "baseline-better"
+        return "inconclusive"
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "test": "mcnemar-exact",
+            "b": self.b,
+            "c": self.c,
+            "discordant": self.b + self.c,
+            "p_one_sided": round(self.p_one_sided, 6),
+            "alpha": self.alpha,
+            "verdict": self.verdict,
+        }
+
+    def __str__(self) -> str:
+        return (
+            f"paired exact McNemar: b={self.b} (only candidate passed), "
+            f"c={self.c} (only baseline passed), discordant n={self.b + self.c}, "
+            f"one-sided p={self.p_one_sided:.4g}, verdict: {self.verdict}"
+        )

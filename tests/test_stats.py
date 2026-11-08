@@ -5,6 +5,7 @@ import pytest
 
 from passgate.stats import (
     fisher_exact_2x2,
+    mcnemar_exact,
     min_trials,
     two_proportion_z,
     wilson_interval,
@@ -110,3 +111,26 @@ def test_min_trials_unreachable_raises():
         min_trials(1.0, 0.95)
     with pytest.raises(ValueError):
         min_trials(0.9, 0.95, expected_rate=1.5)
+
+
+def test_mcnemar_exact_matches_binomial_sums():
+    # one-sided exact McNemar = P(X >= b), X ~ Binomial(b + c, 1/2)
+    # b=15, c=3: (C(18,15)+C(18,16)+C(18,17)+C(18,18)) / 2^18 = 988 / 262144
+    assert mcnemar_exact(15, 3) == pytest.approx(988 / 2**18, rel=1e-12)
+    assert mcnemar_exact(15, 3) == pytest.approx(0.0037689, abs=1e-7)
+    assert mcnemar_exact(7, 0) == 1 / 128
+
+
+def test_mcnemar_exact_textbook_two_sided():
+    # textbook: 10 vs 2 discordant pairs -> exact two-sided p = 0.0386
+    # (2 * 79/4096; matches R's binom.test(10, 12) and mcnemar exact tables)
+    assert 2 * mcnemar_exact(10, 2) == pytest.approx(0.0386, abs=1e-4)
+    assert 2 * mcnemar_exact(10, 2) == pytest.approx(2 * 79 / 4096, rel=1e-12)
+
+
+def test_mcnemar_exact_edges():
+    assert mcnemar_exact(0, 0) == 1.0
+    assert mcnemar_exact(0, 5) == 1.0
+    assert mcnemar_exact(4, 4) == pytest.approx(163 / 256, rel=1e-12)
+    with pytest.raises(ValueError):
+        mcnemar_exact(-1, 3)
