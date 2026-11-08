@@ -147,3 +147,19 @@ def test_header_states_two_sided_bound_honestly():
     head = str(evaluate_rounds(rounds((95, 100)), threshold=0.85, min_rounds=3)).splitlines()[0]
     assert "lower bound of the two-sided 95% Wilson interval" in head
     assert "~97.5% one-sided" in head and "min 3 rounds" in head
+
+
+def test_cli_plan_states_assumptions(capsys):
+    assert main(["plan", "--threshold", "0.9"]) == 0
+    out = capsys.readouterr().out
+    assert "35 trials per round" in out
+    assert "planning estimate, not a power calculation" in out
+    assert "exactly floor(" in out
+
+
+def test_cli_plan_json_and_unreachable(capsys):
+    assert main(["plan", "--threshold", "0.9", "--expected-rate", "0.95", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["trials"] > 35 and data["assumptions"]
+    assert main(["plan", "--threshold", "0.9", "--expected-rate", "0.85"]) == 2
+    assert "expected rate" in capsys.readouterr().err

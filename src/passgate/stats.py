@@ -38,6 +38,38 @@ def wilson_lower(passes: int, trials: int, confidence: float = 0.95) -> float:
     return wilson_interval(passes, trials, confidence)[0]
 
 
+_MAX_PLAN_TRIALS = 1_000_000
+
+
+def min_trials(threshold: float, confidence: float = 0.95, expected_rate: float = 1.0) -> int:
+    """Smallest n where ``floor(expected_rate * n)`` passes out of n clears
+    ``wilson_lower >= threshold``.
+
+    A planning estimate, not a power calculation: it assumes the round scores
+    exactly the expected rate. Real rounds vary, so a round of this size at
+    that true rate will still fail some of the time.
+    """
+    if not 0.0 < threshold < 1.0:
+        raise ValueError("threshold must be between 0 and 1")
+    if not 0.0 < expected_rate <= 1.0:
+        raise ValueError("expected rate must be in (0, 1]")
+    if expected_rate <= threshold:
+        # wilson_lower(k, n) < k/n <= expected_rate for every n: never clears
+        raise ValueError(
+            f"expected rate {expected_rate} must be above threshold {threshold}: "
+            "the Wilson lower bound always sits below the observed rate"
+        )
+    z_for_confidence(confidence)  # validate before the search
+    # ponytail: linear search; ~1e6 cheap evaluations worst case, fine for a CLI
+    for n in range(1, _MAX_PLAN_TRIALS + 1):
+        if wilson_lower(math.floor(expected_rate * n), n, confidence) >= threshold:
+            return n
+    raise ValueError(
+        f"needs more than {_MAX_PLAN_TRIALS:,} trials per round; "
+        "raise the expected rate or lower the threshold"
+    )
+
+
 def two_proportion_z(c1: int, n1: int, c2: int, n2: int) -> Tuple[float, float]:
     """Pooled two-proportion z-test: candidate (c1/n1) vs baseline (c2/n2).
 

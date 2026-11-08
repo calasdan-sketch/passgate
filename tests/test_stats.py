@@ -5,6 +5,7 @@ import pytest
 
 from passgate.stats import (
     fisher_exact_2x2,
+    min_trials,
     two_proportion_z,
     wilson_interval,
     wilson_lower,
@@ -83,3 +84,29 @@ def test_fisher_symmetry():
 def test_fisher_validation():
     with pytest.raises(ValueError):
         fisher_exact_2x2(-1, 2, 3, 4)
+
+
+def test_min_trials_flawless_closed_form():
+    # all n pass: lower = 1 / (1 + z^2/n) >= T  <=>  n >= z^2 * T / (1 - T)
+    z = z_for_confidence(0.95)
+    assert min_trials(0.9, 0.95) == 35  # 9 * 1.95996^2 = 34.57 -> 35 (two-sided 95%)
+    for t in (0.5, 0.8, 0.95, 0.99):
+        assert min_trials(t, 0.95) == math.ceil(z * z * t / (1 - t))
+
+
+def test_min_trials_is_the_smallest_n():
+    for rate, t in ((0.95, 0.9), (0.99, 0.95), (0.8, 0.6)):
+        n = min_trials(t, 0.95, expected_rate=rate)
+        assert wilson_lower(math.floor(rate * n), n, 0.95) >= t
+        assert all(wilson_lower(math.floor(rate * m), m, 0.95) < t for m in range(1, n))
+
+
+def test_min_trials_unreachable_raises():
+    with pytest.raises(ValueError, match="expected rate"):
+        min_trials(0.9, 0.95, expected_rate=0.85)
+    with pytest.raises(ValueError):
+        min_trials(0.9, 0.95, expected_rate=0.9)
+    with pytest.raises(ValueError):
+        min_trials(1.0, 0.95)
+    with pytest.raises(ValueError):
+        min_trials(0.9, 0.95, expected_rate=1.5)

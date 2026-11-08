@@ -38,6 +38,22 @@ verdict: FAIL
 
 Note what the gate does: **93/100 does not certify ≥ 0.9** at 95% confidence with 100 trials — you need more data or a lower bar. That is the point: the bar scales with evidence, not vibes. Add `--json` for machines.
 
+## How many trials do I need?
+
+```bash
+passgate plan --threshold 0.9 --expected-rate 0.95
+```
+
+```
+passgate plan: 140 trials per round to clear Wilson-lower >= 0.900
+assumptions:
+  - each round scores exactly floor(expected_rate * n) passes (133/140); real rounds vary
+  - planning estimate, not a power calculation: at that true rate a round of this size will still fail some of the time, so add margin
+  - bar = lower bound of the two-sided 95% Wilson interval
+```
+
+`plan` returns the smallest round size that *could* clear the bar if the round scored exactly the rate you expect. It is not a power calculation. A flawless round (the default `--expected-rate 1.0`) needs 35 trials to clear 0.9. If the expected rate is at or below the threshold, no round size can clear it, and `plan` exits `2`.
+
 ## Candidate vs baseline
 
 ```bash

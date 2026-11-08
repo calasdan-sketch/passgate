@@ -4,12 +4,14 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import re
 import sys
 from typing import List
 
 from . import __version__
 from .gate import Round, compare, evaluate_rounds
+from .stats import min_trials
 
 
 def _as_count(v: object, field: str, i: int) -> int:
@@ -75,6 +77,33 @@ def load_rounds(path: str) -> List[Round]:
     return rounds
 
 
+def _plan(args: argparse.Namespace) -> int:
+    try:
+        n = min_trials(args.threshold, args.confidence, args.expected_rate)
+    except ValueError as e:
+        print(f"passgate: {e}", file=sys.stderr)
+        return 2
+    k = math.floor(args.expected_rate * n)
+    assumptions = [
+        f"each round scores exactly floor(expected_rate * n) passes ({k}/{n}); real rounds vary",
+        "planning estimate, not a power calculation: at that true rate a round "
+        "of this size will still fail some of the time, so add margin",
+        f"bar = lower bound of the two-sided {args.confidence:.0%} Wilson interval",
+    ]
+    if args.json:
+        print(json.dumps({
+            "trials": n, "passes": k, "threshold": args.threshold,
+            "expected_rate": args.expected_rate, "confidence": args.confidence,
+            "assumptions": assumptions,
+        }, indent=2))
+        return 0
+    print(f"passgate plan: {n} trials per round to clear Wilson-lower >= {args.threshold:.3f}")
+    print("assumptions:")
+    for a in assumptions:
+        print(f"  - {a}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="passgate",
@@ -96,7 +125,16 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--alpha", type=float, default=0.05)
     c.add_argument("--json", action="store_true")
 
+    pl = sub.add_parser("plan", help="how many trials per round can clear the bar?")
+    pl.add_argument("--threshold", type=float, required=True, help="required Wilson lower bound")
+    pl.add_argument("--expected-rate", type=float, default=1.0, help="pass rate you expect (default 1.0)")
+    pl.add_argument("--confidence", type=float, default=0.95, help="interval confidence (default 0.95)")
+    pl.add_argument("--json", action="store_true")
+
     args = ap.parse_args(argv)
+
+    if args.cmd == "plan":
+        return _plan(args)
 
     if args.cmd == "gate":
         try:
