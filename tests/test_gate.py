@@ -141,3 +141,9 @@ def test_cli_gate_pairs_reject_float(tmp_path):
 def test_cli_compare_rejects_bad_ratio(capsys, bad):
     assert main(["compare", f"--candidate={bad}", "--baseline", "85/100"]) == 2
     assert "passgate:" in capsys.readouterr().err
+
+
+def test_header_states_two_sided_bound_honestly():
+    head = str(evaluate_rounds(rounds((95, 100)), threshold=0.85, min_rounds=3)).splitlines()[0]
+    assert "lower bound of the two-sided 95% Wilson interval" in head
+    assert "~97.5% one-sided" in head and "min 3 rounds" in head

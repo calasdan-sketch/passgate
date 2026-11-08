@@ -73,7 +73,8 @@ class GateResult:
         head = (
             f"passgate: {sum(r.meets for r in self.rounds)}/{len(self.rounds)} round(s) "
             f"clear Wilson-lower >= {self.threshold:.3f} "
-            f"({self.confidence:.0%} confidence, min {self.min_rounds} rounds)"
+            f"(lower bound of the two-sided {self.confidence:.0%} Wilson interval, "
+            f"~{(1 + self.confidence) / 2:.1%} one-sided; min {self.min_rounds} rounds)"
         )
         lines = [
             f"  {'PASS' if r.meets else 'FAIL'} "

@@ -29,7 +29,7 @@ passgate gate rounds.json --threshold 0.9 --min-rounds 3
 Output is a per-round scoreboard and a verdict; exit code `1` fails CI:
 
 ```
-passgate: 1/3 round(s) clear Wilson-lower >= 0.900 (95% confidence, min 3 rounds)
+passgate: 1/3 round(s) clear Wilson-lower >= 0.900 (lower bound of the two-sided 95% Wilson interval, ~97.5% one-sided; min 3 rounds)
   FAIL baseline-eval-set: 93/100 = 0.930 (lower 0.863)
   FAIL adversarial-set: 95/100 = 0.950 (lower 0.888)
   PASS regression-set: 116/120 = 0.967 (lower 0.917)
@@ -73,6 +73,8 @@ print(cmp.verdict)  # candidate-better | baseline-better | inconclusive
 ## Notes
 
 - Wilson interval (not Wald): behaves correctly near 0% and 100%, where the naive interval explodes.
+- The bar is the lower bound of the two-sided 95% Wilson interval (`--confidence 0.95`). That is equivalent to a ~97.5% one-sided bound: conservative, not exactly 95%.
+- pass^N here means *every round* clears the bar. It is not tau-bench's pass^k (all k trials of the same task succeed).
 - `gate` fails when rounds < `--min-rounds`, so "we only ran it once" cannot pass a 3-round gate.
 - Pure stdlib — no scipy, no pandas.
 
