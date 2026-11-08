@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from typing import List
 
@@ -11,13 +12,25 @@ from . import __version__
 from .gate import Round, compare, evaluate_rounds
 
 
-def parse_ratio(text: str) -> Round:
-    """'93/100' -> Round(trials=100, passes=93)."""
-    try:
-        passes_s, trials_s = text.split("/", 1)
-        return Round(trials=int(trials_s), passes=int(passes_s))
-    except (ValueError, AttributeError):
-        raise SystemExit(f"passgate: bad round {text!r}, expected PASSES/TRIALS e.g. 93/100")
+def _as_count(v: object, field: str, i: int) -> int:
+    """Strict whole-number count: an int (not bool) or a string of ASCII digits.
+
+    ``int()`` would silently truncate 93.7, turn JSON ``true`` into 1 and accept
+    "9_3"; a gate must not guess what a count meant.
+    """
+    if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+        return v
+    if isinstance(v, str) and re.fullmatch(r"[0-9]+", v):
+        return int(v)
+    raise ValueError(f"round {i}: {field} must be a whole number, got {v!r}")
+
+
+def parse_ratio(text: str, i: int = 1) -> Round:
+    """'93/100' -> Round(trials=100, passes=93). Raises ValueError on bad input."""
+    if text.count("/") != 1:
+        raise ValueError(f"bad round {text!r}, expected PASSES/TRIALS e.g. 93/100")
+    passes_s, trials_s = text.split("/")
+    return Round(trials=_as_count(trials_s, "trials", i), passes=_as_count(passes_s, "passes", i))
 
 
 def load_rounds(path: str) -> List[Round]:
@@ -26,11 +39,11 @@ def load_rounds(path: str) -> List[Round]:
         if path.endswith(".csv"):
             rounds = []
             with open(path, newline="", encoding="utf-8") as fh:
-                for row in csv.DictReader(fh):
+                for i, row in enumerate(csv.DictReader(fh), 1):
                     rounds.append(
                         Round(
-                            trials=int(row.get("trials") or row.get("n")),
-                            passes=int(row.get("passes") or row.get("k")),
+                            trials=_as_count(row.get("trials") or row.get("n"), "trials", i),
+                            passes=_as_count(row.get("passes") or row.get("k"), "passes", i),
                             label=row.get("label", ""),
                         )
                     )
@@ -40,19 +53,25 @@ def load_rounds(path: str) -> List[Round]:
     except FileNotFoundError:
         raise SystemExit(f"passgate: rounds file not found: {path}")
     rounds = []
-    for i, item in enumerate(data):
+    for i, item in enumerate(data, 1):
         if isinstance(item, dict):
             rounds.append(
                 Round(
-                    trials=int(item["trials"]),
-                    passes=int(item["passes"]),
+                    trials=_as_count(item["trials"], "trials", i),
+                    passes=_as_count(item["passes"], "passes", i),
                     label=str(item.get("label", "")),
                 )
             )
         elif isinstance(item, (list, tuple)) and len(item) == 2:
-            rounds.append(Round(passes=int(item[0]), trials=int(item[1]), label=f"round {i+1}"))
+            rounds.append(
+                Round(
+                    passes=_as_count(item[0], "passes", i),
+                    trials=_as_count(item[1], "trials", i),
+                    label=f"round {i}",
+                )
+            )
         else:
-            raise SystemExit(f"passgate: cannot read round {i+1} from {path}")
+            raise SystemExit(f"passgate: cannot read round {i} from {path}")
     return rounds
 
 
@@ -92,8 +111,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result.as_dict(), indent=2) if args.json else result)
         return 0 if result.passed else 1
 
-    cand = [parse_ratio(x) for x in args.candidate]
-    base = [parse_ratio(x) for x in args.baseline]
+    try:
+        cand = [parse_ratio(x, i) for i, x in enumerate(args.candidate, 1)]
+        base = [parse_ratio(x, i) for i, x in enumerate(args.baseline, 1)]
+    except ValueError as e:
+        print(f"passgate: invalid input: {e}", file=sys.stderr)
+        return 2
     cmp_ = compare(cand, base, alpha=args.alpha)
     print(json.dumps(cmp_.as_dict(), indent=2) if args.json else cmp_)
     return 0 if cmp_.verdict == "candidate-better" else 1

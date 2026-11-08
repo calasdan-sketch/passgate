@@ -108,3 +108,36 @@ def test_cli_gate_missing_field_exits_2(tmp_path, capsys):
     p = tmp_path / "r.json"
     p.write_text('[{"trials": 5}]')
     assert main(["gate", str(p)]) == 2
+
+
+@pytest.mark.parametrize("bad", [93.7, True, "9e1", -1, "-1", " 93", "9_3", None])
+def test_cli_gate_rejects_non_integer_counts(tmp_path, capsys, bad):
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps([{"trials": 100, "passes": bad}]))
+    assert main(["gate", str(p)]) == 2
+    assert "whole number" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("ok", [93, "93"])
+def test_cli_gate_accepts_integer_counts(tmp_path, ok):
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps([{"trials": 100, "passes": ok}]))
+    assert main(["gate", str(p), "--threshold", "0.85"]) == 0
+
+
+def test_cli_gate_csv_rejects_decimal(tmp_path):
+    f = tmp_path / "rounds.csv"
+    f.write_text("trials,passes\n100,93.7\n", encoding="utf-8")
+    assert main(["gate", str(f)]) == 2
+
+
+def test_cli_gate_pairs_reject_float(tmp_path):
+    f = tmp_path / "rounds.json"
+    f.write_text(json.dumps([[93.7, 100]]), encoding="utf-8")
+    assert main(["gate", str(f)]) == 2
+
+
+@pytest.mark.parametrize("bad", ["93.7/100", "true/100", "9_3/100", "-1/100", "93"])
+def test_cli_compare_rejects_bad_ratio(capsys, bad):
+    assert main(["compare", f"--candidate={bad}", "--baseline", "85/100"]) == 2
+    assert "passgate:" in capsys.readouterr().err
