@@ -51,7 +51,7 @@ def two_proportion_z(c1: int, n1: int, c2: int, n2: int) -> Tuple[float, float]:
     pooled = (c1 + c2) / (n1 + n2)
     se = math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2))
     if se == 0.0:
-        return (0.0, 1.0) if p1 == p2 else (math.inf if p1 > p2 else -math.inf, 0.0)
+        return (0.0, 1.0) if p1 == p2 else ((math.inf, 0.0) if p1 > p2 else (-math.inf, 1.0))
     z = (p1 - p2) / se
     return z, 1.0 - _NORMAL.cdf(z)
 

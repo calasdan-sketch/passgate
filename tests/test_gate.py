@@ -96,3 +96,15 @@ def test_cli_compare(capsys):
 def test_cli_missing_file(capsys):
     with pytest.raises(SystemExit):
         main(["gate", "no-such-file.json"])
+
+
+def test_compare_baseline_better_is_reported():
+    cmp_ = compare([Round(100, 70)], [Round(100, 95)])
+    assert cmp_.verdict == "baseline-better"
+    assert not cmp_.better
+
+
+def test_cli_gate_missing_field_exits_2(tmp_path, capsys):
+    p = tmp_path / "r.json"
+    p.write_text('[{"trials": 5}]')
+    assert main(["gate", str(p)]) == 2

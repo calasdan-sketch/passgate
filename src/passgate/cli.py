@@ -82,12 +82,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "gate":
         try:
             rounds = load_rounds(args.rounds)
-        except ValueError as e:
-            print(f"passgate: {e}", file=sys.stderr)
+            result = evaluate_rounds(
+                rounds, threshold=args.threshold, confidence=args.confidence, min_rounds=args.min_rounds
+            )
+        except (ValueError, KeyError, TypeError) as e:
+            # bad numbers, a missing trials/passes field, or an empty CSV cell
+            print(f"passgate: invalid input: {e!r}", file=sys.stderr)
             return 2
-        result = evaluate_rounds(
-            rounds, threshold=args.threshold, confidence=args.confidence, min_rounds=args.min_rounds
-        )
         print(json.dumps(result.as_dict(), indent=2) if args.json else result)
         return 0 if result.passed else 1
 

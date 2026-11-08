@@ -123,8 +123,12 @@ class Comparison:
 
     @property
     def verdict(self) -> str:
+        # p_one_sided tests candidate > baseline; its complement tests the
+        # reverse, so a significantly worse candidate is reported as such.
         if self.p_one_sided < self.alpha:
-            return "candidate-better" if self.candidate_rate > self.baseline_rate else "baseline-better"
+            return "candidate-better"
+        if 1.0 - self.p_one_sided < self.alpha:
+            return "baseline-better"
         return "inconclusive"
 
     def as_dict(self) -> Dict[str, Any]:
@@ -140,7 +144,7 @@ class Comparison:
 
     def __str__(self) -> str:
         return (
-            f"candidate {self.candidate_rate:.3f} vs baseline {self.baseline_rate:.3f} — "
+            f"candidate {self.candidate_rate:.3f} vs baseline {self.baseline_rate:.3f} - "
             f"z={self.z:.3f}, one-sided p={self.p_one_sided:.4g}, "
             f"fisher p={self.fisher_p:.4g}, verdict: {self.verdict}"
         )
