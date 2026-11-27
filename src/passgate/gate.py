@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Sequence
 
 from .stats import fisher_exact_2x2, mcnemar_exact, two_proportion_z, wilson_lower
 
