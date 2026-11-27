@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from passgate import Round, evaluate_rounds, compare
+from passgate import Round, compare, evaluate_rounds
 from passgate.cli import main
 
 
