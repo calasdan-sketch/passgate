@@ -3,7 +3,7 @@
 from .gate import Round, GateResult, evaluate_rounds, compare
 from .stats import wilson_lower, wilson_interval, two_proportion_z, fisher_exact_2x2, min_trials, mcnemar_exact
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = [
     "Round",
     "GateResult",

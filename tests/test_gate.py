@@ -94,8 +94,9 @@ def test_cli_compare(capsys):
 
 
 def test_cli_missing_file(capsys):
-    with pytest.raises(SystemExit):
-        main(["gate", "no-such-file.json"])
+    # exit 2, not 1: 1 means "the gate failed", and CI must tell them apart
+    assert main(["gate", "no-such-file.json"]) == 2
+    assert "not found" in capsys.readouterr().err
 
 
 def test_compare_baseline_better_is_reported():
@@ -252,3 +253,47 @@ def test_cli_compare_markdown(tmp_path):
     md2 = tmp_path / "pooled.md"
     main(["compare", "--candidate", "93/100", "--baseline", "85/100", "--markdown", str(md2)])
     assert md2.read_text(encoding="utf-8").startswith("### passgate compare: candidate-better\n")
+
+
+@pytest.mark.parametrize("alpha", ["1.5", "1", "0", "-0.1", "nan"])
+def test_cli_compare_rejects_alpha_outside_0_1(capsys, alpha):
+    # alpha 1.5 used to turn a clearly worse candidate into "candidate-better", exit 0
+    code = main(["compare", "--candidate", "80/100", "--baseline", "90/100",
+                 f"--alpha={alpha}"])
+    assert code == 2
+    assert "alpha" in capsys.readouterr().err
+
+
+def test_cli_gate_malformed_files_exit_2_not_1(tmp_path, capsys):
+    shape = tmp_path / "s.json"
+    shape.write_text('{"a": 1}')
+    assert main(["gate", str(shape)]) == 2
+    xml = tmp_path / "r.xml"
+    xml.write_text("<testsuite")
+    assert main(["gate", str(xml)]) == 2
+
+
+def test_cli_gate_directory_is_clean_error(tmp_path, capsys):
+    assert main(["gate", str(tmp_path)]) == 2
+    assert "passgate:" in capsys.readouterr().err
+
+
+def test_cli_gate_huge_count_is_clean_error(tmp_path, capsys):
+    p = tmp_path / "r.json"
+    p.write_text('[{"trials": 1' + "0" * 400 + ', "passes": 5}]')
+    assert main(["gate", str(p)]) == 2
+
+
+def test_cli_missing_field_message_names_the_field(tmp_path, capsys):
+    p = tmp_path / "r.json"
+    p.write_text('[{"trials": 5}]')
+    assert main(["gate", str(p)]) == 2
+    err = capsys.readouterr().err
+    assert "passes" in err and "KeyError" not in err
+
+
+def test_cli_markdown_unwritable_is_clean_error(tmp_path, capsys):
+    p = tmp_path / "r.json"
+    p.write_text('[{"trials": 100, "passes": 100}]')
+    assert main(["gate", str(p), "--markdown", str(tmp_path / "no" / "dir" / "x.md")]) == 2
+    assert "passgate:" in capsys.readouterr().err

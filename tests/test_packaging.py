@@ -17,9 +17,9 @@ def test_author_and_maintainer_are_the_company():
     assert f'maintainers = [{{ name = "Calas Automations Inc.", email = "{email}" }}]' in PYPROJECT
 
 
-def test_version_is_0_2_0_everywhere():
+def test_version_is_0_2_1_everywhere():
     # 0.1.1 is already on PyPI; local changes ship as the next minor
     import passgate
 
-    assert 'version = "0.2.0"' in PYPROJECT
-    assert passgate.__version__ == "0.2.0"
+    assert 'version = "0.2.1"' in PYPROJECT
+    assert passgate.__version__ == "0.2.1"

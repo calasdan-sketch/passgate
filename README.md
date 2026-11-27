@@ -36,6 +36,7 @@ verdict: FAIL
 - pass^N here means every round clears the bar. It is not tau-bench's pass^k (all k trials of one task succeed).
 - `plan` is a planning estimate, not a power calculation: at the expected rate a round of that size still fails some of the time.
 - `compare` exits 0 only when the improvement is significant at `--alpha`; "inconclusive" exits 1 like "not better".
+- Exit codes: 0 passed, 1 the gate failed (or `compare` found no significant improvement), 2 the input could not be used (missing or malformed file, bad number, `--alpha` outside 0 to 1).
 
 More detail in [Notes](#notes). Changes: [CHANGELOG.md](CHANGELOG.md).
 

@@ -145,6 +145,15 @@ def _append_markdown(path: str, text: str) -> None:
         fh.write(text)
 
 
+def _write_markdown(path: str, text: str) -> bool:
+    try:
+        _append_markdown(path, text)
+    except OSError as e:
+        print(f"passgate: cannot write {path}: {e}", file=sys.stderr)
+        return False
+    return True
+
+
 def gate_markdown(result: GateResult) -> str:
     verdict = "PASS" if result.passed else "FAIL"
     lines = [
@@ -230,6 +239,11 @@ def main(argv: list[str] | None = None) -> int:
 
     args = ap.parse_args(argv)
 
+    if args.cmd == "compare" and not 0.0 < args.alpha < 1.0:  # also rejects nan
+        print(f"passgate: invalid input: alpha must be between 0 and 1, got {args.alpha}",
+              file=sys.stderr)
+        return 2
+
     if args.cmd == "plan":
         return _plan(args)
 
@@ -239,13 +253,22 @@ def main(argv: list[str] | None = None) -> int:
             result = evaluate_rounds(
                 rounds, threshold=args.threshold, confidence=args.confidence, min_rounds=args.min_rounds
             )
-        except (ValueError, KeyError, TypeError) as e:
-            # bad numbers, a missing trials/passes field, or an empty CSV cell
-            print(f"passgate: invalid input: {e!r}", file=sys.stderr)
+        except SystemExit as e:
+            # the loaders exit with a message; exit 1 would read as "gate failed"
+            if isinstance(e.code, str):
+                print(e.code, file=sys.stderr)
+                return 2
+            raise
+        except KeyError as e:
+            print(f"passgate: invalid input: missing field {e.args[0]!r}", file=sys.stderr)
+            return 2
+        except (ValueError, TypeError, OverflowError, OSError) as e:
+            # bad numbers, an empty CSV cell, a count too big for a float, an unreadable path
+            print(f"passgate: invalid input: {e}", file=sys.stderr)
             return 2
         print(json.dumps(result.as_dict(), indent=2) if args.json else result)
-        if args.markdown:
-            _append_markdown(args.markdown, gate_markdown(result))
+        if args.markdown and not _write_markdown(args.markdown, gate_markdown(result)):
+            return 2
         return 0 if result.passed else 1
 
     if args.paired:
@@ -253,12 +276,12 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("--paired replaces --candidate/--baseline; give one or the other")
         try:
             paired = load_pairs(args.paired, args.alpha)
-        except ValueError as e:  # includes json.JSONDecodeError
+        except (ValueError, OSError) as e:  # includes json.JSONDecodeError
             print(f"passgate: invalid input: {e}", file=sys.stderr)
             return 2
         print(json.dumps(paired.as_dict(), indent=2) if args.json else paired)
-        if args.markdown:
-            _append_markdown(args.markdown, compare_markdown(paired.as_dict()))
+        if args.markdown and not _write_markdown(args.markdown, compare_markdown(paired.as_dict())):
+            return 2
         return 0 if paired.verdict == "candidate-better" else 1
     if not (args.candidate and args.baseline):
         ap.error("compare needs --candidate and --baseline, or --paired")
@@ -270,8 +293,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     cmp_ = compare(cand, base, alpha=args.alpha)
     print(json.dumps(cmp_.as_dict(), indent=2) if args.json else cmp_)
-    if args.markdown:
-        _append_markdown(args.markdown, compare_markdown(cmp_.as_dict()))
+    if args.markdown and not _write_markdown(args.markdown, compare_markdown(cmp_.as_dict())):
+        return 2
     return 0 if cmp_.verdict == "candidate-better" else 1
 
 
