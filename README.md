@@ -26,6 +26,13 @@ passgate gate rounds.json --threshold 0.9 --min-rounds 3
 ]
 ```
 
+A `.xml` file is read as JUnit XML (`pytest --junitxml`, most eval runners and CI):
+each `<testsuite>` is one round, failures and errors are fails, skipped cases are not counted as trials.
+
+```bash
+pytest evals/ --junitxml=rounds.xml && passgate gate rounds.xml --threshold 0.9 --min-rounds 3
+```
+
 Output is a per-round scoreboard and a verdict; exit code `1` fails CI:
 
 ```

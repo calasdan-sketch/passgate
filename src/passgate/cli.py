@@ -35,8 +35,43 @@ def parse_ratio(text: str, i: int = 1) -> Round:
     return Round(trials=_as_count(trials_s, "trials", i), passes=_as_count(passes_s, "passes", i))
 
 
+def load_junit(path: str) -> List[Round]:
+    """JUnit XML (pytest --junitxml, promptfoo, most CI): one round per <testsuite>.
+
+    passes = testcases without failure/error; skipped testcases are not trials.
+    """
+    import xml.etree.ElementTree as ET
+
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except FileNotFoundError:
+        raise SystemExit(f"passgate: rounds file not found: {path}")
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise SystemExit(f"passgate: {path}: DOCTYPE/entities are refused in XML input")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        raise SystemExit(f"passgate: {path} is not valid XML: {e}")
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    rounds = []
+    for i, suite in enumerate(suites, 1):
+        cases = list(suite.findall("testcase"))
+        ran = [c for c in cases if c.find("skipped") is None]
+        if not ran:
+            continue  # wrapper suite with nothing of its own, or all skipped
+        passes = [c for c in ran if c.find("failure") is None and c.find("error") is None]
+        rounds.append(Round(trials=len(ran), passes=len(passes),
+                            label=suite.get("name") or f"suite {i}"))
+    if not rounds:
+        raise SystemExit(f"passgate: {path}: no testcases found in the JUnit XML")
+    return rounds
+
+
 def load_rounds(path: str) -> List[Round]:
-    """JSON list of {trials, passes} (or [passes, trials] pairs) or CSV."""
+    """JSON list of {trials, passes} (or [passes, trials] pairs), CSV, or JUnit XML."""
+    if path.endswith(".xml"):
+        return load_junit(path)
     try:
         if path.endswith(".csv"):
             rounds = []
