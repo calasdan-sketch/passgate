@@ -9,14 +9,29 @@ description = "Statistical pass^N gate: require an eval candidate to clear a Wil
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-authors = [{ name = "Calas Automations Inc." }]
-maintainers = [{ name = "Calas Automations Inc." }]
-keywords = ["evals", "llm", "reliability", "wilson", "statistics", "gate", "regression"]
+authors = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
+maintainers = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
+keywords = ["evals", "llm", "reliability", "wilson", "statistics", "gate", "regression", "ci", "pass-at-k", "flaky-evals"]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
     "Environment :: Console",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
+
+[project.urls]
+Homepage = "https://github.com/calasdan-sketch/passgate"
+Repository = "https://github.com/calasdan-sketch/passgate"
+Issues = "https://github.com/calasdan-sketch/passgate/issues"
+Changelog = "https://github.com/calasdan-sketch/passgate/blob/main/CHANGELOG.md"
 
 [project.scripts]
 passgate = "passgate.cli:main"

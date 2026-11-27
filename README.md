@@ -1,8 +1,45 @@
-# passgate
+<!-- Image URLs are absolute on purpose: GitHub resolves relative paths, PyPI does not. -->
+![passgate: Pass once is luck. Pass^N is a gate.](https://raw.githubusercontent.com/calasdan-sketch/passgate/main/docs/brand/passgate-banner.png)
 
-**Pass once is luck. Pass^N is a gate.** A statistical reliability gate for LLM evals: a candidate must clear a Wilson-bound pass bar on **every** evaluation round, not just on average — then optionally prove it beats your baseline.
+**A statistical reliability gate for LLM evals: a candidate must clear a Wilson-bound pass bar on every evaluation round, not just on average.**
 
-Eval flakiness is the quiet killer: a prompt scores 91% once, ships, and regresses. Averaging hides the weak round. `passgate` requires each round's *conservative* pass-rate estimate (the lower bound of the Wilson score interval) to clear your bar, so a candidate that needs 3 good rounds to ship must produce 3 good rounds.
+```bash
+pip install passgate && passgate gate rounds.json --threshold 0.9 --min-rounds 3
+```
+
+Needs Python 3.9 or newer, nothing else (standard library only). `rounds.json` is one entry per eval round (example below).
+
+A real run on three rounds. Exit code 1, so CI fails:
+
+```
+passgate: 1/3 round(s) clear Wilson-lower >= 0.900 (lower bound of the two-sided 95% Wilson interval, ~97.5% one-sided; min 3 rounds)
+  FAIL baseline-eval-set: 93/100 = 0.930 (lower 0.863)
+  FAIL adversarial-set: 95/100 = 0.950 (lower 0.888)
+  PASS regression-set: 116/120 = 0.967 (lower 0.917)
+verdict: FAIL
+```
+
+*Pasted from a real run in a temporary folder. 93/100 does not certify 0.9 at 95% confidence: you need more data or a lower bar.*
+
+- **Every round has to clear the bar.** Each round's conservative pass rate (lower bound of the Wilson score interval) must reach your threshold. Averaging hides the weak round; this does not.
+- **Plan and compare.** `passgate plan` says how many trials a round needs; `passgate compare` tests a candidate against a baseline (pooled z-test, Fisher's exact, or paired McNemar).
+- **Fits CI.** Reads JSON, CSV or JUnit XML, `--json` for machines, `--markdown` appends to `$GITHUB_STEP_SUMMARY`.
+
+[![CI](https://github.com/calasdan-sketch/passgate/actions/workflows/ci.yml/badge.svg)](https://github.com/calasdan-sketch/passgate/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/passgate)](https://pypi.org/project/passgate/)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Python](https://img.shields.io/badge/python-%3E%3D3.9-blue)
+
+## Limits up front
+
+- The bar is the lower bound of the two-sided 95% Wilson interval (about 97.5% one-sided): conservative, not exactly 95%.
+- pass^N here means every round clears the bar. It is not tau-bench's pass^k (all k trials of one task succeed).
+- `plan` is a planning estimate, not a power calculation: at the expected rate a round of that size still fails some of the time.
+- `compare` exits 0 only when the improvement is significant at `--alpha`; "inconclusive" exits 1 like "not better".
+
+More detail in [Notes](#notes). Changes: [CHANGELOG.md](CHANGELOG.md).
+
+Eval flakiness is the quiet killer: a prompt scores 91% once, ships, and regresses. `passgate` requires each round's conservative pass-rate estimate to clear your bar, so a candidate that needs 3 good rounds to ship must produce 3 good rounds.
 
 ## Install
 
