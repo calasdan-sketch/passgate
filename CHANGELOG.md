@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-11-28
+
+Re-release of 0.2.1 under a new number: PyPI had a deleted 0.2.1 upload and never accepts the same version twice. No code changes.
+
 ## 0.2.1 - 2026-11-27
 
 Behaviour change: error paths now exit 2 and `compare` rejects a bad `--alpha`.
