@@ -12,7 +12,7 @@ def test_spdx_license_needs_setuptools_77():
 
 
 def test_author_and_maintainer_are_the_company():
-    email = "calasdan-sketch@users.noreply.github.com"
+    email = "office@calasautomations.com"
     assert f'authors = [{{ name = "Calas Automations Inc.", email = "{email}" }}]' in PYPROJECT
     assert f'maintainers = [{{ name = "Calas Automations Inc.", email = "{email}" }}]' in PYPROJECT
 

@@ -9,8 +9,8 @@ description = "Statistical pass^N gate: require an eval candidate to clear a Wil
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-authors = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
-maintainers = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
+authors = [{ name = "Calas Automations Inc.", email = "office@calasautomations.com" }]
+maintainers = [{ name = "Calas Automations Inc.", email = "office@calasautomations.com" }]
 keywords = ["evals", "llm", "reliability", "wilson", "statistics", "gate", "regression", "ci", "pass-at-k", "flaky-evals"]
 classifiers = [
     "Development Status :: 4 - Beta",
